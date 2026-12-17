@@ -7,6 +7,10 @@
     "dev": "concurrently -k \"npm:dev:api\" \"npm:dev:web\"",
     "dev:api": "node --watch server/index.js",
     "dev:web": "vite",
+    "pages:dev": "npm run build && wrangler pages dev dist",
+    "pages:deploy": "npm run build && wrangler pages deploy dist --project-name=valkyrian-claws",
+    "d1:apply:local": "wrangler d1 migrations apply valkyrian-claws-db --local",
+    "d1:apply:remote": "wrangler d1 migrations apply valkyrian-claws-db --remote",
     "start": "node server/index.js",
     "build": "tsc --noEmit && vite build",
     "test": "vitest run && node --test server/app.test.js"
@@ -39,6 +43,7 @@
     "jsdom": "^25.0.1",
     "typescript": "~5.7.2",
     "vite": "^6.0.7",
-    "vitest": "^5.1.2"
+    "vitest": "^5.1.2",
+    "wrangler": "^4.172.1"
   }
 }

@@ -13,7 +13,9 @@ interface AdminBooking {
   address: string;
   price: number;
   deposit: number;
+  depositCoveredByCredit?: boolean;
   status: 'requested' | 'confirmed' | 'completed' | 'cancelled';
+  visitKind?: 'service' | 'allergy_test' | 'allergy_service';
 }
 
 interface AdminGiftCard {
@@ -88,7 +90,7 @@ export default function AdminPage() {
           <div className="admin-table">
             {bookings.map((booking) => <article className="admin-booking-row" key={booking.id}>
               <div className="admin-booking-date"><strong>{new Date(`${booking.date}T12:00:00`).toLocaleDateString('es-BO', { day: '2-digit', month: 'short' })}</strong><small>7:00 a. m.</small></div>
-              <div className="admin-booking-details"><strong>{booking.email}</strong><span>{booking.address} · {booking.serviceId === 'sculpted' ? 'Acrílico esculpido' : 'Baño de acrílico'}</span><small>{booking.setId} · Bs {booking.price} · adelanto Bs {booking.deposit}</small></div>
+              <div className="admin-booking-details"><strong>{booking.email}</strong><span>{booking.address} · {booking.serviceId === 'sculpted' ? 'Acrílico esculpido' : 'Baño de acrílico'}</span><small>{booking.visitKind === 'allergy_test' ? 'Prueba de sensibilidad' : booking.visitKind === 'allergy_service' ? 'Servicio tras prueba' : 'Servicio'} · {booking.setId} · Bs {booking.price} · {booking.depositCoveredByCredit ? 'adelanto cubierto con crédito' : `adelanto Bs ${booking.deposit}`}</small></div>
               <span className={`status-pill status-${booking.status}`}>{booking.status === 'requested' ? 'pendiente' : booking.status === 'confirmed' ? 'confirmada' : booking.status === 'completed' ? 'realizada' : 'cancelada'}</span>
               <div className="admin-row-actions">
                 {booking.status === 'requested' && <button aria-label="Confirmar adelanto" title="Confirmar adelanto" disabled={pendingId === booking.id} onClick={() => void setBookingStatus(booking.id, 'confirmed')}><Check size={15} /></button>}

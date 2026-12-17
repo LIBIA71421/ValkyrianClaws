@@ -17,18 +17,21 @@ interface LoyaltyTransaction {
 
 export default function LoyaltySection({ user, onRequireLogin }: LoyaltySectionProps) {
   const [balance, setBalance] = useState(0);
+  const [depositCredit, setDepositCredit] = useState(0);
   const [transactions, setTransactions] = useState<LoyaltyTransaction[]>([]);
   const [error, setError] = useState('');
 
   useEffect(() => {
     if (!user) {
       setBalance(0);
+      setDepositCredit(0);
       setTransactions([]);
       return;
     }
-    api<{ coins: number; transactions: LoyaltyTransaction[] }>('/loyalty/me')
+    api<{ coins: number; depositCreditBs: number; transactions: LoyaltyTransaction[] }>('/loyalty/me')
       .then((result) => {
         setBalance(result.coins);
+        setDepositCredit(result.depositCreditBs);
         setTransactions(result.transactions);
         setError('');
       })
@@ -52,6 +55,7 @@ export default function LoyaltySection({ user, onRequireLogin }: LoyaltySectionP
           <span>{user ? user.email : 'Inicia sesión para ver tu tarjeta'}</span>
           <span><Coins size={15} /> Bs para canjear</span>
         </div>
+        {user && depositCredit > 0 && <p className="loyalty-credit">Crédito para reprogramar: <strong>Bs {depositCredit}</strong></p>}
         {!user && <button className="loyalty-login" onClick={onRequireLogin}>Entrar a mi cuenta ↗</button>}
         {error && <span className="loyalty-error" role="status">{error}</span>}
       </div>

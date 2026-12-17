@@ -206,6 +206,8 @@ h2 { color: #4c2b35; font: 400 clamp(38px, 4vw, 57px)/1.07 var(--serif); letter-
 .coin-total small { color: #ad7d7a; font: 9px 'DM Sans', sans-serif; letter-spacing: .13em; }
 .loyalty-card-bottom { display: flex; justify-content: space-between; gap: 10px; margin-top: 20px; padding-top: 12px; border-top: 1px solid rgba(118,81,85,.22); color: #7e6062; font-size: 8px; }
 .loyalty-card-bottom span:last-child { display: flex; align-items: center; gap: 5px; }
+.loyalty-credit { margin: 10px 0 0; color: #76545b; font-size: 9px; }
+.loyalty-credit strong { color: #401f2b; }
 .loyalty-login { margin-top: 11px; border: 0; background: transparent; padding: 0; color: #7d5059; font-size: 9px; }
 .orbit-one, .orbit-two { position: absolute; border: 1px solid rgba(240,219,206,.13); border-radius: 50%; pointer-events: none; }
 .orbit-one { width: 560px; height: 560px; left: -350px; top: -160px; }

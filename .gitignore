@@ -3,3 +3,5 @@ dist/
 coverage/
 data/
 .env
+.dev.vars
+.wrangler/

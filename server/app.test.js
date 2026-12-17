@@ -63,6 +63,7 @@ before(async () => {
     sessionSecret,
     mailer: null,
     development: true,
+    assistantResponder: async (message) => `Respuesta sobre: ${message}`,
     uploadsDirectory,
   });
   server = app.listen(0, '127.0.0.1');
@@ -90,6 +91,15 @@ describe('backend API', () => {
       },
     });
     assert.equal(result.response.status, 401);
+  });
+
+  it('routes assistant questions through the configured responder', async () => {
+    const response = await request('/api/assistant', {
+      method: 'POST',
+      body: { message: '¿Qué materiales se usan?' },
+    });
+    assert.equal(response.response.status, 200);
+    assert.equal(response.body.answer, 'Respuesta sobre: ¿Qué materiales se usan?');
   });
 
   it('sends a one-time email code and creates a customer session', async () => {
@@ -179,6 +189,12 @@ describe('backend API', () => {
     const afterRedeem = await request('/api/loyalty/me', { cookie: customer.cookie });
     assert.equal(afterRedeem.body.coins, 0);
 
+    const confirmedForCancellation = await request(`/api/admin/bookings/${newBooking.body.booking.id}/status`, {
+      method: 'PATCH',
+      body: { status: 'confirmed' },
+      cookie: admin.cookie,
+    });
+    assert.equal(confirmedForCancellation.response.status, 200);
     const cancelled = await request(`/api/admin/bookings/${newBooking.body.booking.id}/status`, {
       method: 'PATCH',
       body: { status: 'cancelled' },
@@ -187,6 +203,65 @@ describe('backend API', () => {
     assert.equal(cancelled.response.status, 200);
     const refunded = await request('/api/loyalty/me', { cookie: customer.cookie });
     assert.equal(refunded.body.coins, 10);
+    assert.equal(refunded.body.depositCreditBs, 30);
+  });
+
+  it('reserves consecutive weekdays for an allergy test and charges its fee once', async () => {
+    const input = {
+      date: '2030-05-20',
+      serviceId: 'sculpted',
+      setId: 'basic',
+      address: 'Cercado, Cochabamba',
+      serviceAreaConfirmed: true,
+      isGiftReservation: false,
+      allergyTest: true,
+      useDepositCredit: true,
+    };
+    const excessiveRedemption = await request('/api/bookings', {
+      method: 'POST',
+      body: { ...input, coinsToRedeem: 71, useDepositCredit: false },
+      cookie: customerCookie,
+    });
+    assert.equal(excessiveRedemption.response.status, 400);
+    const created = await request('/api/bookings', { method: 'POST', body: input, cookie: customerCookie });
+    assert.equal(created.response.status, 201);
+    assert.equal(created.body.bookings.length, 2);
+    assert.equal(created.body.bookings[0].date, '2030-05-20');
+    assert.equal(created.body.bookings[0].price, 25);
+    assert.equal(created.body.bookings[1].date, '2030-05-21');
+    assert.equal(created.body.bookings[1].deposit, 0);
+    assert.equal(created.body.allergyTestFee, 25);
+    const creditAfterBooking = await request('/api/loyalty/me', { cookie: customerCookie });
+    assert.equal(creditAfterBooking.body.depositCreditBs, 0);
+
+    const overlap = await request('/api/bookings', {
+      method: 'POST',
+      body: { ...input, date: '2030-05-21', allergyTest: false },
+      cookie: adminCookie,
+    });
+    assert.equal(overlap.response.status, 409);
+
+    const friday = await request('/api/bookings', {
+      method: 'POST',
+      body: { ...input, date: '2030-05-24' },
+      cookie: customerCookie,
+    });
+    assert.equal(friday.response.status, 400);
+
+    const confirmedTest = await request(`/api/admin/bookings/${created.body.bookings[0].id}/status`, {
+      method: 'PATCH',
+      body: { status: 'confirmed' },
+      cookie: adminCookie,
+    });
+    assert.equal(confirmedTest.response.status, 200);
+    const completedTest = await request(`/api/admin/bookings/${created.body.bookings[0].id}/status`, {
+      method: 'PATCH',
+      body: { status: 'completed' },
+      cookie: adminCookie,
+    });
+    assert.equal(completedTest.response.status, 200);
+    const loyalty = await request('/api/loyalty/me', { cookie: customerCookie });
+    assert.equal(loyalty.body.coins, 10);
   });
 
   it('keeps gift cards pending until an administrator confirms payment', async () => {

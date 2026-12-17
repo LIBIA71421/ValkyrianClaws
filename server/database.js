@@ -34,6 +34,9 @@ export function createDatabase(databasePath = process.env.DATABASE_PATH ?? 'data
       set_id TEXT NOT NULL,
       address TEXT NOT NULL,
       is_gift_reservation INTEGER NOT NULL DEFAULT 0,
+      appointment_group_id TEXT,
+      visit_kind TEXT NOT NULL DEFAULT 'service'
+        CHECK (visit_kind IN ('service', 'allergy_test', 'allergy_service')),
       price REAL NOT NULL,
       deposit REAL NOT NULL DEFAULT 30,
       status TEXT NOT NULL DEFAULT 'requested'
@@ -49,6 +52,17 @@ export function createDatabase(databasePath = process.env.DATABASE_PATH ?? 'data
       coins INTEGER NOT NULL,
       reason TEXT NOT NULL,
       created_at TEXT NOT NULL
+    );
+    CREATE TABLE IF NOT EXISTS deposit_credits (
+      id TEXT PRIMARY KEY,
+      email TEXT NOT NULL REFERENCES users(email),
+      booking_id TEXT NOT NULL UNIQUE REFERENCES bookings(id),
+      amount REAL NOT NULL,
+      status TEXT NOT NULL DEFAULT 'available'
+        CHECK (status IN ('available', 'applied')),
+      created_at TEXT NOT NULL,
+      applied_at TEXT,
+      applied_booking_id TEXT REFERENCES bookings(id)
     );
     CREATE UNIQUE INDEX IF NOT EXISTS loyalty_one_service_reward_per_booking
       ON loyalty_transactions(booking_id) WHERE booking_id IS NOT NULL AND reason = 'Servicio completado';
@@ -77,5 +91,16 @@ export function createDatabase(databasePath = process.env.DATABASE_PATH ?? 'data
       created_at TEXT NOT NULL
     );
   `);
+  const bookingColumns = new Set(db.pragma('table_info(bookings)').map((column) => column.name));
+  if (!bookingColumns.has('appointment_group_id')) db.exec('ALTER TABLE bookings ADD COLUMN appointment_group_id TEXT');
+  if (!bookingColumns.has('visit_kind')) {
+    db.exec(`ALTER TABLE bookings ADD COLUMN visit_kind TEXT NOT NULL DEFAULT 'service'
+      CHECK (visit_kind IN ('service', 'allergy_test', 'allergy_service'))`);
+  }
+  const depositCreditColumns = new Set(db.pragma('table_info(deposit_credits)').map((column) => column.name));
+  if (!depositCreditColumns.has('applied_booking_id')) {
+    db.exec('ALTER TABLE deposit_credits ADD COLUMN applied_booking_id TEXT REFERENCES bookings(id)');
+  }
+  db.exec('CREATE INDEX IF NOT EXISTS bookings_group_id ON bookings(appointment_group_id)');
   return db;
 }

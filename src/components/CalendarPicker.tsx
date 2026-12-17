@@ -4,6 +4,7 @@ import { ArrowLeft, ArrowRight, Check } from 'lucide-react';
 interface CalendarPickerProps {
   value: string;
   bookedDates: string[];
+  requiresFollowUp?: boolean;
   onChange: (date: string) => void;
 }
 
@@ -18,7 +19,7 @@ function mondayFirstOffset(year: number, month: number): number {
   return (new Date(year, month, 1).getDay() + 6) % 7;
 }
 
-export default function CalendarPicker({ value, bookedDates, onChange }: CalendarPickerProps) {
+export default function CalendarPicker({ value, bookedDates, requiresFollowUp = false, onChange }: CalendarPickerProps) {
   const today = localDateKey(new Date());
   const selectedDate = value ? new Date(`${value}T12:00:00`) : new Date();
   const [month, setMonth] = useState(() => new Date(selectedDate.getFullYear(), selectedDate.getMonth(), 1));
@@ -50,7 +51,11 @@ export default function CalendarPicker({ value, bookedDates, onChange }: Calenda
           if (!day) return <span className="calendar-empty" key={`empty-${index}`} />;
           const date = localDateKey(day);
           const weekday = day.getDay();
-          const isDisabled = date <= today || weekday === 0 || weekday === 6 || bookedDates.includes(date);
+          const nextDate = new Date(day);
+          nextDate.setDate(nextDate.getDate() + 1);
+          const followUpDate = localDateKey(nextDate);
+          const missingFollowUp = requiresFollowUp && (weekday === 5 || bookedDates.includes(followUpDate));
+          const isDisabled = date <= today || weekday === 0 || weekday === 6 || bookedDates.includes(date) || missingFollowUp;
           const isSelected = date === value;
           return (
             <button

@@ -1,5 +1,6 @@
 import { FormEvent, useState } from 'react';
 import { MessageCircle, Send, Sparkles, X } from 'lucide-react';
+import { api, jsonBody } from '../data/api';
 import { instagramUrl, whatsappUrl } from '../data/contact';
 
 interface AssistantProps {
@@ -17,29 +18,29 @@ export default function Assistant({ onBook }: AssistantProps) {
     { from: 'assistant', text: 'Hola, soy Valkyria ✨ ¿Te ayudo a elegir un servicio o encontrar tu próxima cita?' },
   ]);
   const [draft, setDraft] = useState('');
+  const [isSending, setIsSending] = useState(false);
 
-  function send(event: FormEvent<HTMLFormElement>) {
+  async function send(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const text = draft.trim();
-    if (!text) return;
-    let answer = 'Gracias por escribirme 💌 Puedo orientarte sobre servicios, horarios, promos y gift cards. Si necesitas ayuda personal, escríbenos por WhatsApp o Instagram.';
-    if (/prom|regalo|descuento/i.test(text)) {
-      answer = 'La promo “Regala una cita de uñas” da 15% de descuento en los sets Intermedio y Exclusivo. Aplica cuando un hombre reserva la cita como regalo.';
-    } else if (/domicilio|ubic|direc|zona|cochabamba/i.test(text)) {
-      answer = 'Atendemos a domicilio en Cercado, Cochabamba. Al solicitar tu cita, indícanos la dirección y una referencia.';
-    } else if (/horario|día|disponib|turno|cita|reserv/i.test(text)) {
-      answer = 'Las citas son de lunes a viernes a las 7:00 a. m., con un turno por día. Se requiere un adelanto de Bs 30 para confirmar; escríbenos por WhatsApp para coordinarlo.';
-    } else if (/coin|moned|fidelidad|valkyrian/i.test(text)) {
-      answer = 'Cada servicio realizado suma 10 ValkyrianCoins, equivalentes a Bs 10 para canjear como descuento al pagar tu servicio.';
-    } else if (/gift|tarjeta|cup[oó]n/i.test(text)) {
-      answer = 'Las gift cards están disponibles por Bs 100, Bs 200 y Bs 300, y tienen una vigencia de 3 meses. Escríbenos por WhatsApp para coordinar la compra.';
-    } else if (/precio|cu[aá]nt[oa] cuesta|costo|set|bs/i.test(text)) {
-      answer = 'Los sets van de Bs 100 a Bs 300, según el nivel de detalle. En la sección de sets puedes comparar cada opción.';
-    } else if (/servicio|acril|baño|bano/i.test(text)) {
-      answer = 'El acrílico esculpido crea largo y forma; el baño de acrílico refuerza tu uña natural. Ambos incluyen preparación, estructura, color/diseño y sellado.';
-    }
-    setMessages((current) => [...current, { from: 'visitor', text }, { from: 'assistant', text: answer }]);
+    if (!text || isSending) return;
+    setMessages((current) => [...current, { from: 'visitor', text }]);
     setDraft('');
+    setIsSending(true);
+    try {
+      const { answer } = await api<{ answer: string }>('/assistant', {
+        method: 'POST',
+        body: jsonBody({ message: text }),
+      });
+      setMessages((current) => [...current, { from: 'assistant', text: answer }]);
+    } catch (error) {
+      setMessages((current) => [...current, {
+        from: 'assistant',
+        text: error instanceof Error ? error.message : 'El asistente está temporalmente ocupado. Puedes escribirnos por WhatsApp o Instagram.',
+      }]);
+    } finally {
+      setIsSending(false);
+    }
   }
 
   return (
@@ -56,10 +57,10 @@ export default function Assistant({ onBook }: AssistantProps) {
           <div className="chat-social-links"><a href={whatsappUrl} target="_blank" rel="noreferrer">WhatsApp ↗</a><a href={instagramUrl} target="_blank" rel="noreferrer">Instagram ↗</a></div>
         </div>
         <form className="chat-compose" onSubmit={send}>
-          <input aria-label="Escribe tu mensaje" placeholder="Escribe tu mensaje..." value={draft} onChange={(event) => setDraft(event.target.value)} />
-          <button aria-label="Enviar mensaje" type="submit"><Send size={17} /></button>
+          <input aria-label="Escribe tu mensaje" placeholder={isSending ? 'Valkyria está respondiendo…' : 'Escribe tu mensaje...'} value={draft} onChange={(event) => setDraft(event.target.value)} disabled={isSending} />
+          <button aria-label="Enviar mensaje" type="submit" disabled={isSending || !draft.trim()}><Send size={17} /></button>
         </form>
-        <small className="chat-note">Asistente demostrativo · no conectado a IA ni a mensajes externos</small>
+        <small className="chat-note">Asistente virtual del estudio · las citas se confirman desde Agenda</small>
       </aside>}
       <button className={`assistant-launcher ${open ? 'is-open' : ''}`} onClick={() => setOpen((value) => !value)} aria-label={open ? 'Cerrar asistente' : 'Abrir asistente'}>
         {open ? <X size={20} /> : <MessageCircle size={20} />}
