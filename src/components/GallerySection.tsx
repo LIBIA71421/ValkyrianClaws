@@ -24,6 +24,18 @@ export default function GallerySection({ user, onRequireLogin }: GallerySectionP
     const files = Array.from(event.target.files ?? []);
     if (!files.length) return;
     event.target.value = '';
+    if (files.length > 8) {
+      setUploadMessage('Puedes subir hasta ocho fotos por vez.');
+      return;
+    }
+    if (files.some((file) => !['image/jpeg', 'image/png', 'image/webp'].includes(file.type))) {
+      setUploadMessage('Selecciona fotos JPG, PNG o WebP.');
+      return;
+    }
+    if (files.some((file) => file.size > 1_500_000)) {
+      setUploadMessage('Cada foto puede pesar hasta 1.5 MB.');
+      return;
+    }
     const formData = new FormData();
     files.forEach((file) => formData.append('images', file));
     try {
@@ -41,7 +53,7 @@ export default function GallerySection({ user, onRequireLogin }: GallerySectionP
         <div><span className="eyebrow">02 — inspiración real</span><h2>Ideas que llevan<br /><em>tu nombre.</em></h2></div>
         <p>Diseños para guardar, mezclar y hacer tuyos. Cada set se adapta a tu estilo.</p>
         {user?.isAdmin
-          ? <label className="button button-outline upload-button"><ImagePlus size={16} /> Añadir fotos<input type="file" accept="image/*" multiple onChange={addImage} /></label>
+          ? <label className="button button-outline upload-button"><ImagePlus size={16} /> Añadir fotos<input type="file" accept="image/jpeg,image/png,image/webp" multiple onChange={addImage} /></label>
           : <button className="gallery-admin-link" onClick={onRequireLogin}><LockKeyhole size={14} /> {user ? 'Acceso de administradora' : '¿Eres Valkyria?'} <ArrowUpRight size={14} /></button>}
       </div>
       <div className="gallery-grid">

@@ -19,32 +19,21 @@ El inicio de sesión local muestra el código de acceso en el formulario. La API
 
 ## Despliegue en Cloudflare Pages
 
-El frontend y la API se despliegan juntos en Cloudflare Pages. D1 guarda las reservas y cuentas, R2 guarda las fotos y Workers AI atiende el asistente. GitHub conserva el código fuente; el backend no se ejecuta en GitHub Pages.
+El frontend y la API se despliegan juntos en Cloudflare Pages. D1 guarda las reservas, cuentas y fotos; Workers AI atiende el asistente. No hace falta crear un bucket R2 ni agregar una tarjeta para guardar imágenes. GitHub conserva el código fuente; el backend no se ejecuta en GitHub Pages.
 
-1. Crea una base D1:
-
-   ```bash
-   npx wrangler d1 create valkyrian-claws-db
-   ```
-
-   Copia el `database_id` mostrado en `wrangler.jsonc`, reemplazando el valor de ejemplo.
-2. Crea el bucket para fotos:
-
-   ```bash
-   npx wrangler r2 bucket create valkyrian-claws-media
-   ```
-3. Aplica las migraciones a D1:
+1. La base D1 ya está creada. Su ID está en `wrangler.jsonc`; no es una credencial.
+2. Aplica las migraciones a D1:
 
    ```bash
    npm run d1:apply:remote
    ```
-4. En Cloudflare Pages, crea un proyecto conectado al repositorio de GitHub `libia71421/valkyrianclaws`, con `main` como rama de producción, `npm run build` como comando de compilación y `dist` como directorio de salida. Configura los bindings D1 `DB` y R2 `MEDIA` con los recursos de `wrangler.jsonc`, y añade el binding de Workers AI con nombre `AI` desde la configuración de Functions del dashboard de Pages.
-5. En la configuración de variables y secretos de Pages, define `ADMIN_EMAIL=baka65311131@gmail.com`, `SESSION_SECRET` (secreto aleatorio de al menos 32 caracteres), `RESEND_API_KEY` y `EMAIL_FROM` (dirección verificada en Resend). Mantén `DEV_LOGIN_CODE` sin configurar en producción.
-6. Guarda los cambios y despliega. El sitio quedará disponible en el dominio `*.pages.dev`; los siguientes cambios en `main` se publican automáticamente.
+3. En Cloudflare Pages, crea un proyecto conectado al repositorio de GitHub `libia71421/valkyrianclaws`, con `main` como rama de producción, `npm run build` como comando de compilación y `dist` como directorio de salida. Añade el binding D1 con nombre `DB` y selecciona la base existente; añade Workers AI con nombre `AI` desde la configuración de Functions. Las fotos se almacenan en D1, sin binding adicional.
+4. En la configuración de variables y secretos de Pages, define `ADMIN_EMAIL=baka65311131@gmail.com`, `SESSION_SECRET` (secreto aleatorio de al menos 32 caracteres), `RESEND_API_KEY` y `EMAIL_FROM` (dirección verificada en Resend). Mantén `DEV_LOGIN_CODE` sin configurar en producción.
+5. Guarda los cambios y despliega. El sitio quedará disponible en el dominio `*.pages.dev`; los siguientes cambios en `main` se publican automáticamente.
 
-También se puede hacer un despliegue manual con `npm run pages:deploy`, después de configurar la cuenta y los bindings. Para probar localmente el sitio Pages se usan `npm run pages:dev` y las migraciones locales `npm run d1:apply:local`. Workers AI no tiene simulación local: probarlo requiere iniciar sesión con Wrangler y conectarse a Cloudflare; las inferencias son remotas y pueden consumir cuota. No compartas un token de Cloudflare para que otra persona lo configure.
+También se puede hacer un despliegue manual con `npm run pages:deploy`, después de configurar la cuenta y los bindings. Para probar localmente el sitio Pages se usan `npm run pages:dev` y las migraciones locales `npm run d1:apply:local`. Workers AI no tiene simulación local: probarlo requiere iniciar sesión con Wrangler y conectarse a Cloudflare; las inferencias son remotas y pueden consumir cuota. Cada foto de Pages tiene un máximo de 1.5 MB para respetar el límite de tamaño de fila de D1. No compartas un token de Cloudflare para que otra persona lo configure.
 
-No compartas contraseñas, códigos, tokens ni secretos en el chat o en el repositorio. Los IDs de D1 y R2 son identificadores de recursos, no credenciales; se obtienen al crear la base y el bucket en Cloudflare.
+No compartas contraseñas, códigos, tokens ni secretos en el chat o en el repositorio.
 
 ## Políticas de agenda y fidelidad
 

@@ -593,30 +593,30 @@ async function handleAdmin(path: string[], request: Request, env: CloudflareEnv)
     const user = await requireUser(request, env, 'admin');
     const form = await request.formData();
     const files = form.getAll('images').filter((value): value is File => value instanceof File);
-    const maxBytes = Number(env.MAX_UPLOAD_BYTES ?? 5 * 1024 * 1024);
+    const maxBytes = 1_500_000;
     if (files.length === 0 || files.length > 8) throw new HttpError(400, 'Selecciona de una a ocho imágenes.');
+    if (files.some((file) => file.size === 0)) throw new HttpError(400, 'Una de las imágenes está vacía.');
     if (files.some((file) => !['image/jpeg', 'image/png', 'image/webp'].includes(file.type))) {
       throw new HttpError(400, 'Solo se aceptan imágenes JPG, PNG o WebP.');
     }
     if (files.some((file) => file.size > maxBytes)) throw new HttpError(400, 'Una imagen supera el tamaño máximo permitido.');
     const now = new Date().toISOString();
-    const images = files.map((file) => {
+    const images = await Promise.all(files.map(async (file) => {
       const extension = file.type === 'image/png' ? '.png' : file.type === 'image/webp' ? '.webp' : '.jpg';
       const id = crypto.randomUUID();
-      return { id, fileName: `${id}${extension}`, originalName: file.name.slice(0, 255), file, createdAt: now };
-    });
-    try {
-      await Promise.all(images.map(async (image) => {
-        await env.MEDIA.put(image.fileName, await image.file.arrayBuffer(), { httpMetadata: { contentType: image.file.type } });
-      }));
-      await env.DB.batch(images.map((image) => env.DB.prepare(`
-        INSERT INTO media (id, file_name, original_name, uploaded_by, created_at)
-        VALUES (?, ?, ?, ?, ?)
-      `).bind(image.id, image.fileName, image.originalName, user.email, image.createdAt)));
-    } catch (error) {
-      await Promise.all(images.map((image) => env.MEDIA.delete(image.fileName)));
-      throw error;
-    }
+      return {
+        id,
+        fileName: `${id}${extension}`,
+        originalName: file.name.slice(0, 255),
+        contentType: file.type,
+        data: await file.arrayBuffer(),
+        createdAt: now,
+      };
+    }));
+    await env.DB.batch(images.map((image) => env.DB.prepare(`
+      INSERT INTO media (id, file_name, original_name, uploaded_by, created_at, content_type, image_data)
+      VALUES (?, ?, ?, ?, ?, ?, ?)
+    `).bind(image.id, image.fileName, image.originalName, user.email, image.createdAt, image.contentType, image.data)));
     return json({ images: images.map(({ id, fileName, originalName, createdAt }) => ({
       id, fileName, originalName, url: `/api/media/${fileName}`, createdAt,
     })) }, 201);
@@ -658,11 +658,12 @@ async function handleMedia(path: string[], request: Request, env: CloudflareEnv)
   if (path[0] === 'media' && path.length === 2 && request.method === 'GET') {
     const fileName = path[1];
     if (!/^[\da-f-]+\.(?:jpg|png|webp)$/.test(fileName)) throw new HttpError(404, 'No se encontró la imagen.');
-    const image = await env.MEDIA.get(fileName);
-    if (!image) throw new HttpError(404, 'No se encontró la imagen.');
-    return new Response(image.body, {
+    const image = await env.DB.prepare('SELECT content_type AS contentType, image_data AS imageData FROM media WHERE file_name = ?')
+      .bind(fileName).first<{ contentType: string; imageData: ArrayBuffer | null }>();
+    if (!image?.imageData) throw new HttpError(404, 'No se encontró la imagen.');
+    return new Response(image.imageData, {
       headers: {
-        'Content-Type': image.httpMetadata?.contentType ?? 'application/octet-stream',
+        'Content-Type': image.contentType ?? 'application/octet-stream',
         'Cache-Control': 'public, max-age=86400, immutable',
         'X-Content-Type-Options': 'nosniff',
       },
@@ -727,7 +728,7 @@ async function handleAdminReward(path: string[], request: Request, env: Cloudfla
 }
 
 async function route(request: Request, env: CloudflareEnv): Promise<Response> {
-  if (!env.DB || !env.MEDIA) return errorResponse('Faltan bindings de D1 o R2 en Cloudflare.', 503);
+  if (!env.DB) return errorResponse('Falta el binding de D1 en Cloudflare.', 503);
   const path = new URL(request.url).pathname.replace(/^\/api\/?/, '').split('/').filter(Boolean).map(decodeURIComponent);
   try {
     if (path.length === 1 && path[0] === 'health' && request.method === 'GET') return json({ status: 'ok' });

@@ -7,14 +7,8 @@
     {
       "binding": "DB",
       "database_name": "valkyrian-claws-db",
-      "database_id": "00000000-0000-0000-0000-000000000000",
+      "database_id": "fa071a9a-768e-4d6d-9da1-df8d90e12d1c",
       "migrations_dir": "migrations"
-    }
-  ],
-  "r2_buckets": [
-    {
-      "binding": "MEDIA",
-      "bucket_name": "valkyrian-claws-media"
     }
   ]
 }

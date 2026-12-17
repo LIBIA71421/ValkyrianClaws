@@ -16,12 +16,6 @@ export interface D1Database {
   batch<T = Record<string, unknown>>(statements: D1PreparedStatement[]): Promise<D1Result<T>[]>;
 }
 
-export interface R2Bucket {
-  get(key: string): Promise<{ body: ReadableStream; httpMetadata?: { contentType?: string } } | null>;
-  put(key: string, value: ArrayBuffer, options?: { httpMetadata?: { contentType?: string } }): Promise<unknown>;
-  delete(key: string): Promise<void>;
-}
-
 export interface WorkersAI {
   run(
     model: string,
@@ -31,14 +25,12 @@ export interface WorkersAI {
 
 export interface CloudflareEnv {
   DB: D1Database;
-  MEDIA: R2Bucket;
   AI?: WorkersAI;
   ADMIN_EMAIL?: string;
   SESSION_SECRET?: string;
   RESEND_API_KEY?: string;
   EMAIL_FROM?: string;
   DEV_LOGIN_CODE?: string;
-  MAX_UPLOAD_BYTES?: string;
   AI_MODEL?: string;
 }
 
