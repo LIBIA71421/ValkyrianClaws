@@ -33,6 +33,16 @@ SMTP_FROM=<dirección verificada>
 
 Las cuentas nuevas se verifican por código de un solo uso enviado por email. El rol de administradora se asigna en el servidor únicamente al correo configurado en `ADMIN_EMAIL`. La sesión es una cookie HttpOnly; el frontend no almacena credenciales ni decide los permisos.
 
+## Despliegue en Railway
+
+El `Dockerfile` compila el frontend y ejecuta la API en producción. Crea un proyecto en Railway desde el repositorio de GitHub, añade un volumen montado en `/app/data` para conservar la base SQLite y las imágenes subidas, y configura estas variables antes del primer deploy:
+
+- `ADMIN_EMAIL=baka65311131@gmail.com`
+- `SESSION_SECRET` con al menos 32 caracteres aleatorios.
+- `SMTP_HOST`, `SMTP_PORT`, `SMTP_SECURE`, `SMTP_USER`, `SMTP_PASSWORD` y `SMTP_FROM` de un proveedor de correo.
+
+Railway inyecta `PORT`; el contenedor configura `NODE_ENV=production` y `DATABASE_PATH=/app/data/valkyrian.sqlite`. Después del deploy, genera un dominio público HTTPS desde la configuración del servicio.
+
 ## Backend implementado
 
 - Inicio/cierre de sesión por código de email, expiración y límite de intentos; límites por IP para solicitar/verificar códigos.
