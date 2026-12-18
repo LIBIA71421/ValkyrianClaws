@@ -1,7 +1,7 @@
 import { ChangeEvent, useEffect, useState } from 'react';
 import { ArrowUpRight, ImagePlus, LockKeyhole, Plus } from 'lucide-react';
 import { galleryImages } from '../data/studio';
-import { api } from '../data/api';
+import { api, apiAssetUrl } from '../data/api';
 import type { StudioUser } from './LoginDialog';
 
 interface GallerySectionProps {
@@ -16,7 +16,7 @@ export default function GallerySection({ user, onRequireLogin }: GallerySectionP
 
   useEffect(() => {
     api<{ images: Array<{ url: string }> }>('/media')
-      .then(({ images: savedImages }) => setUploadedImages(savedImages.map((image) => image.url)))
+      .then(({ images: savedImages }) => setUploadedImages(savedImages.map((image) => apiAssetUrl(image.url))))
       .catch(() => setUploadMessage('No se pudieron cargar las fotos guardadas.'));
   }, []);
 
@@ -40,7 +40,7 @@ export default function GallerySection({ user, onRequireLogin }: GallerySectionP
     files.forEach((file) => formData.append('images', file));
     try {
       const { images: savedImages } = await api<{ images: Array<{ url: string }> }>('/admin/media', { method: 'POST', body: formData });
-      setUploadedImages((current) => [...savedImages.map((image) => image.url), ...current]);
+      setUploadedImages((current) => [...savedImages.map((image) => apiAssetUrl(image.url)), ...current]);
       setUploadMessage(`${savedImages.length} foto(s) agregada(s) a la galería.`);
     } catch (error) {
       setUploadMessage(error instanceof Error ? error.message : 'No se pudieron guardar las fotos.');

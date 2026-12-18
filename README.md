@@ -13,20 +13,39 @@ npm test
 npm run build
 ```
 
-`npm run dev` inicia Vite y la API Express con SQLite. La base local y las imágenes se guardan en `data/`, excluida de Git. Para probar Pages Functions y bindings de Cloudflare localmente, configura los bindings de Wrangler y ejecuta `npm run pages:dev`.
+`npm run dev` inicia Vite y la API Express con SQLite. La base local y las imágenes se guardan en `data/`, excluida de Git. El acceso local también requiere un cliente OAuth de Google: define `GOOGLE_CLIENT_ID` y `VITE_GOOGLE_CLIENT_ID` en `.env` (no lo subas a Git). Para probar Pages Functions y bindings de Cloudflare localmente, configura los bindings de Wrangler y ejecuta `npm run pages:dev`.
 
-El inicio de sesión local muestra el código de acceso en el formulario. La API Express de desarrollo puede usar un asistente simulado; el asistente LLM se ejecuta en Workers AI en Cloudflare.
+La API Express de desarrollo puede usar un asistente simulado; el asistente LLM se ejecuta en Workers AI en Cloudflare.
 
-## Despliegue en Cloudflare Pages
+## Publicación y servicios
 
-El frontend y la API se despliegan juntos en Cloudflare Pages. D1 guarda las reservas, cuentas y fotos; Workers AI atiende el asistente. No hace falta crear un bucket R2 ni agregar una tarjeta para guardar imágenes. GitHub conserva el código fuente; el backend no se ejecuta en GitHub Pages.
+El frontend estático se publica en GitHub Pages; Cloudflare Pages (`https://valkyrian-claws.pages.dev`) ejecuta la API. GitHub Pages no ejecuta el backend. D1 guarda las reservas, cuentas y fotos; Workers AI atiende el asistente. No se necesita R2 ni una tarjeta para guardar imágenes. Las sesiones usan tokens Bearer para que la web de GitHub Pages pueda comunicarse con la API de Cloudflare.
 
-1. La base D1 está creada y sus migraciones remotas aplicadas. El ID está en `wrangler.jsonc`; no es una credencial.
-2. El proyecto Pages `valkyrian-claws` ya está creado como carga directa de Wrangler. En **Settings → Functions**, añade el binding D1 llamado `DB` y selecciona la base existente; añade Workers AI con el nombre `AI`. Las fotos se almacenan en D1, sin binding adicional.
-3. En **Settings → Variables and Secrets** para Production, define `ADMIN_EMAIL=baka65311131@gmail.com`, `SESSION_SECRET` (secreto aleatorio de al menos 32 caracteres), `RESEND_API_KEY` y `EMAIL_FROM` (dirección verificada en Resend). Mantén `DEV_LOGIN_CODE` sin configurar en producción.
-4. Con Wrangler autenticado, ejecuta `npm run pages:deploy`. La primera publicación creará el dominio `https://valkyrian-claws.pages.dev`.
+### GitHub Pages
 
-El proyecto actual es de carga directa, por lo que los cambios en GitHub no se publican automáticamente: ejecuta `npm run pages:deploy` después de cada actualización. Para probar localmente Pages se usan `npm run pages:dev` y las migraciones locales `npm run d1:apply:local`. Workers AI no tiene simulación local: probarlo requiere iniciar sesión con Wrangler y conectarse a Cloudflare; las inferencias son remotas y pueden consumir cuota. Cada foto tiene un máximo de 1.5 MB para respetar el límite de tamaño de fila de D1. No compartas un token de Cloudflare para que otra persona lo configure.
+1. En GitHub, abre **Settings → Pages** y elige **GitHub Actions** como fuente.
+2. Crea un cliente OAuth de tipo **Aplicación web** en [Google Cloud Console](https://console.cloud.google.com/apis/credentials). Configura la pantalla de consentimiento y agrega estos orígenes autorizados de JavaScript (sin rutas):
+   - `https://libia71421.github.io`
+   - `http://localhost:5173` para desarrollo local.
+   Si Google solicita verificar el dominio autorizado, sigue su proceso de verificación de propiedad en Search Console para el sitio de GitHub Pages. `github.io` no permite configurar registros DNS propios; si Google no acepta la verificación del sitio, el inicio de sesión público requerirá un dominio verificable u otro proveedor de acceso.
+3. Copia el **Client ID** (no es secreto) a **GitHub → Settings → Secrets and variables → Actions → Variables** como `GOOGLE_CLIENT_ID`.
+4. El workflow de Actions publicará el frontend en `https://libia71421.github.io/valkyrianclaws/` en cada cambio a `main`.
+
+### API de Cloudflare
+
+1. La base D1 ya está creada y sus migraciones remotas aplicadas. Su ID está en `wrangler.jsonc`.
+2. En el proyecto Pages `valkyrian-claws`, configura en **Settings → Functions** el binding D1 `DB` y el binding Workers AI `AI`.
+3. En **Settings → Variables and Secrets** para Production, agrega `GOOGLE_CLIENT_ID` con el mismo Client ID de Google y `ADMIN_EMAIL=baka65311131@gmail.com`. Añade `SESSION_SECRET` como secreto, generado localmente con:
+
+   ```powershell
+   node -e "console.log(require('node:crypto').randomBytes(48).toString('base64url'))"
+   ```
+
+4. Con Wrangler autenticado, ejecuta `npm run pages:deploy` para publicar la API. El proyecto Pages actual es de carga directa, así que los cambios del backend se publican con ese comando; el frontend se publica automáticamente desde GitHub Actions.
+
+La API solo permite el origen del sitio GitHub Pages y `localhost:5173` para desarrollo. Google verifica la identidad; la aplicación nunca recibe la contraseña. No hace falta Resend, un remitente de correo ni un dominio propio. El Client ID es público, pero el `SESSION_SECRET` debe permanecer secreto. No compartas tokens ni secretos en el chat o en el repositorio.
+
+Para desarrollo local, configura `GOOGLE_CLIENT_ID` en el servidor Express y `VITE_GOOGLE_CLIENT_ID` en el frontend. Para probar Pages Functions y bindings localmente se usan `npm run pages:dev` y `npm run d1:apply:local`. Workers AI no tiene simulación local: las inferencias locales se conectan remotamente a Cloudflare y pueden consumir cuota. Cada foto tiene un máximo de 1.5 MB por el límite de fila de D1.
 
 No compartas contraseñas, códigos, tokens ni secretos en el chat o en el repositorio.
 

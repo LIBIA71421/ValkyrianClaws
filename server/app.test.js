@@ -5,6 +5,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { createApp } from './app.js';
 import { createDatabase } from './database.js';
+import { InvalidGoogleCredential } from '../shared/google-auth.js';
 
 const sessionSecret = 'test-secret-with-more-than-thirty-two-characters';
 const adminEmail = 'admin@example.com';
@@ -17,12 +18,13 @@ let completedBookingId;
 let customerCookie;
 let adminCookie;
 
-async function request(path, { method = 'GET', body, cookie } = {}) {
+async function request(path, { method = 'GET', body, cookie, bearer } = {}) {
   const response = await fetch(`${baseUrl}${path}`, {
     method,
     headers: {
       ...(body ? { 'content-type': 'application/json' } : {}),
       ...(cookie ? { cookie } : {}),
+      ...(bearer ? { authorization: `Bearer ${bearer}` } : {}),
     },
     ...(body ? { body: JSON.stringify(body) } : {}),
   });
@@ -64,6 +66,14 @@ before(async () => {
     mailer: null,
     development: true,
     assistantResponder: async (message) => `Respuesta sobre: ${message}`,
+    googleClientId: 'test-google-client',
+    googleIdentityVerifier: async (credential) => {
+      if (credential === 'invalid') throw new InvalidGoogleCredential('No se pudo verificar la cuenta de Google.');
+      return {
+        email: credential === 'admin-id-token' ? adminEmail : 'google-client@example.com',
+        subject: credential,
+      };
+    },
     uploadsDirectory,
   });
   server = app.listen(0, '127.0.0.1');
@@ -109,6 +119,31 @@ describe('backend API', () => {
     assert.deepEqual(user, { email: 'clienta@example.com', isAdmin: false });
     const session = await request('/api/auth/me', { cookie });
     assert.equal(session.body.user.email, 'clienta@example.com');
+  });
+
+  it('verifies Google identity server-side and authorizes bearer sessions', async () => {
+    const signedIn = await request('/api/auth/google', {
+      method: 'POST',
+      body: { idToken: 'client-id-token' },
+    });
+    assert.equal(signedIn.response.status, 200);
+    assert.deepEqual(signedIn.body.user, { email: 'google-client@example.com', isAdmin: false });
+    assert.match(signedIn.body.token, /^[\w-]{40,}$/);
+    const session = await request('/api/auth/me', { bearer: signedIn.body.token });
+    assert.equal(session.response.status, 200);
+    assert.equal(session.body.user.email, 'google-client@example.com');
+
+    const admin = await request('/api/auth/google', {
+      method: 'POST',
+      body: { idToken: 'admin-id-token' },
+    });
+    assert.equal(admin.body.user.isAdmin, true);
+
+    const invalid = await request('/api/auth/google', {
+      method: 'POST',
+      body: { idToken: 'invalid' },
+    });
+    assert.equal(invalid.response.status, 401);
   });
 
   it('enforces one shared weekday turn and calculates the gift discount on the server', async () => {

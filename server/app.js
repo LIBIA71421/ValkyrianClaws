@@ -9,6 +9,7 @@ import multer from 'multer';
 import nodemailer from 'nodemailer';
 import { z } from 'zod';
 import { assistantRules } from '../shared/assistant-rules.js';
+import { GoogleProviderUnavailable, InvalidGoogleCredential, verifyGoogleIdentityToken } from '../shared/google-auth.js';
 
 const root = fileURLToPath(new URL('../', import.meta.url));
 const datePattern = /^\d{4}-\d{2}-\d{2}$/;
@@ -104,6 +105,8 @@ export function createApp({
   sessionSecret = process.env.SESSION_SECRET ?? (development ? 'valkyrian-local-development-session-secret-change-before-deploy' : undefined),
   mailer = createMailer(),
   assistantResponder,
+  googleClientId = process.env.GOOGLE_CLIENT_ID,
+  googleIdentityVerifier = verifyGoogleIdentityToken,
   uploadsDirectory = resolve(root, 'data/uploads'),
 }) {
   if (!db) throw new Error('Database connection required.');
@@ -150,7 +153,8 @@ export function createApp({
 
   function auth(requiredRole) {
     return (req, res, next) => {
-      const token = req.cookies.vc_session;
+      const bearerToken = /^Bearer ([\w-]{1,200})$/i.exec(req.get('authorization') ?? '')?.[1];
+      const token = bearerToken ?? req.cookies.vc_session;
       if (!token || token.length > 200) return res.status(401).json({ error: 'Inicia sesión para continuar.' });
       const session = db.prepare(`
         SELECT users.id, users.email, users.role, sessions.expires_at
@@ -258,9 +262,39 @@ export function createApp({
     res.json({ user: { email: user.email, isAdmin: user.role === 'admin' } });
   });
 
+  app.post('/api/auth/google', verifyCodeLimit, async (req, res, next) => {
+    if (!googleClientId) return res.status(503).json({ error: 'Google Sign-In todavía no está configurado.' });
+    const parsed = z.object({ idToken: z.string().min(1).max(16_384) }).safeParse(req.body);
+    if (!parsed.success) return res.status(400).json({ error: 'No se recibió una credencial válida de Google.' });
+    try {
+      const identity = await googleIdentityVerifier(parsed.data.idToken, googleClientId);
+      const emailResult = emailSchema.safeParse(identity.email);
+      if (!emailResult.success) return res.status(401).json({ error: 'La cuenta de Google no contiene un correo válido.' });
+      const email = emailResult.data;
+      const role = email === adminEmail.toLowerCase() ? 'admin' : 'customer';
+      db.prepare(`
+        INSERT INTO users (id, email, role, created_at)
+        VALUES (?, ?, ?, ?)
+        ON CONFLICT(email) DO UPDATE SET role = excluded.role
+      `).run(randomUUID(), email, role, new Date().toISOString());
+      const user = db.prepare('SELECT id, email, role FROM users WHERE email = ?').get(email);
+      if (!user) throw new Error('Google sign-in user record was not created.');
+      const token = randomBytes(32).toString('base64url');
+      db.prepare('INSERT INTO sessions (token_hash, user_id, expires_at) VALUES (?, ?, ?)')
+        .run(hash(token), user.id, Date.now() + 30 * 24 * 60 * 60 * 1000);
+      res.json({ token, user: { email: user.email, isAdmin: user.role === 'admin' } });
+    } catch (error) {
+      if (error instanceof InvalidGoogleCredential) return res.status(401).json({ error: error.message });
+      if (error instanceof GoogleProviderUnavailable) return res.status(503).json({ error: error.message });
+      next(error);
+    }
+  });
+
   app.get('/api/auth/me', auth(), (req, res) => res.json({ user: { email: req.user.email, isAdmin: req.user.role === 'admin' } }));
   app.post('/api/auth/logout', (req, res) => {
-    if (req.cookies.vc_session) db.prepare('DELETE FROM sessions WHERE token_hash = ?').run(hash(req.cookies.vc_session));
+    const bearerToken = /^Bearer ([\w-]{1,200})$/i.exec(req.get('authorization') ?? '')?.[1];
+    const token = bearerToken ?? req.cookies.vc_session;
+    if (token) db.prepare('DELETE FROM sessions WHERE token_hash = ?').run(hash(token));
     res.clearCookie('vc_session', tokenCookie);
     res.status(204).end();
   });

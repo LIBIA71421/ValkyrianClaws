@@ -279,6 +279,7 @@ h2 { color: #4c2b35; font: 400 clamp(38px, 4vw, 57px)/1.07 var(--serif); letter-
 .dialog-close { position: absolute; right: 17px; top: 17px; color: #76545b; }
 .dialog-card h2 { margin: 15px 0; font-size: 42px; }
 .dialog-card > p { color: #866e6d; font-size: 11px; line-height: 1.8; }
+.google-login-button { display: flex; justify-content: center; margin: 24px 0; }
 .stack-form { display: flex; flex-direction: column; margin-top: 23px; }
 .stack-form label { margin-bottom: 8px; color: #674a51; font-size: 9px; font-weight: 600; }
 .stack-form input { margin-bottom: 12px; }

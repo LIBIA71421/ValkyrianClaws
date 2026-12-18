@@ -3,7 +3,7 @@ import { ArrowUp, Menu, X } from 'lucide-react';
 import { BrowserRouter, Link, NavLink, Navigate, Route, Routes, useLocation, useNavigate } from 'react-router-dom';
 import Assistant from './components/Assistant';
 import LoginDialog, { type StudioUser } from './components/LoginDialog';
-import { api, jsonBody, type ApiUser, type BookingInput } from './data/api';
+import { api, clearApiSessionToken, jsonBody, type ApiUser, type BookingInput } from './data/api';
 import { instagramUrl, whatsappUrl } from './data/contact';
 import AdminPage from './pages/AdminPage';
 import BookingPage from './pages/BookingPage';
@@ -23,7 +23,8 @@ const navigation = [
 ];
 
 export default function App() {
-  return <BrowserRouter><StudioApp /></BrowserRouter>;
+  const basename = import.meta.env.BASE_URL.replace(/\/$/, '') || undefined;
+  return <BrowserRouter basename={basename}><StudioApp /></BrowserRouter>;
 }
 
 function StudioApp() {
@@ -70,10 +71,12 @@ function StudioApp() {
   async function logout() {
     try {
       await api('/auth/logout', { method: 'POST' });
-      setUser(null);
-      if (location.pathname === '/admin') navigate('/');
     } catch (error) {
       console.error(error);
+    } finally {
+      clearApiSessionToken();
+      setUser(null);
+      if (location.pathname === '/admin') navigate('/');
     }
   }
 

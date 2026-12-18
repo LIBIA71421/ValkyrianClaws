@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { assistantRules } from '../../shared/assistant-rules.js';
+import { GoogleProviderUnavailable, InvalidGoogleCredential, verifyGoogleIdentityToken } from '../../shared/google-auth.js';
 import type { CloudflareEnv, D1PreparedStatement, PagesContext } from '../lib/types';
 
 const datePattern = /^\d{4}-\d{2}-\d{2}$/;
@@ -12,6 +13,7 @@ const sets = new Map([
 ]);
 const services = new Set(['sculpted', 'overlay']);
 const giftAmounts = new Set([100, 200, 300]);
+const allowedOrigins = new Set(['https://libia71421.github.io', 'http://localhost:5173']);
 const emailSchema = z.string().email().max(254).transform((email) => email.trim().toLowerCase());
 const bookingSchema = z.object({
   date: z.string().regex(datePattern),
@@ -119,6 +121,10 @@ function cookieToken(request: Request): string | null {
   return value?.slice('vc_session='.length) || null;
 }
 
+function bearerToken(request: Request): string | null {
+  return /^Bearer ([\w-]{1,200})$/i.exec(request.headers.get('Authorization') ?? '')?.[1] ?? null;
+}
+
 function cookieHeader(value: string, maxAge: number): string {
   return `vc_session=${value}; Path=/; HttpOnly; Secure; SameSite=Lax; Max-Age=${maxAge}`;
 }
@@ -177,7 +183,7 @@ async function rateLimit(env: CloudflareEnv, request: Request, key: string, limi
 }
 
 async function requireUser(request: Request, env: CloudflareEnv, role?: 'admin'): Promise<UserRow> {
-  const token = cookieToken(request);
+  const token = bearerToken(request) ?? cookieToken(request);
   if (!token || token.length > 200) throw new HttpError(401, 'Inicia sesión para continuar.');
   const tokenHash = await sha256(token);
   const user = await env.DB.prepare(`
@@ -216,6 +222,38 @@ async function sendLoginCode(env: CloudflareEnv, email: string, code: string): P
 async function handleAuth(path: string[], request: Request, env: CloudflareEnv): Promise<Response | null> {
   const method = request.method;
   if (path[0] !== 'auth') return null;
+
+  if (path[1] === 'google' && method === 'POST') {
+    await rateLimit(env, request, 'google-auth', 10, 15 * 60 * 1000);
+    if (!env.GOOGLE_CLIENT_ID) throw new HttpError(503, 'Google Sign-In todavía no está configurado.');
+    const body = await requestJson(request) as { idToken?: unknown };
+    const parsed = z.string().min(1).max(16_384).safeParse(body.idToken);
+    if (!parsed.success) throw new HttpError(400, 'No se recibió una credencial válida de Google.');
+    let identity;
+    try {
+      identity = await verifyGoogleIdentityToken(parsed.data, env.GOOGLE_CLIENT_ID);
+    } catch (error) {
+      if (error instanceof InvalidGoogleCredential) throw new HttpError(401, error.message);
+      if (error instanceof GoogleProviderUnavailable) throw new HttpError(503, error.message);
+      throw error;
+    }
+    const emailResult = emailSchema.safeParse(identity.email);
+    if (!emailResult.success) throw new HttpError(401, 'La cuenta de Google no contiene un correo válido.');
+    const email = emailResult.data;
+    const role = email === (env.ADMIN_EMAIL ?? 'baka65311131@gmail.com').toLowerCase() ? 'admin' : 'customer';
+    const now = new Date().toISOString();
+    await env.DB.prepare(`
+      INSERT INTO users (id, email, role, created_at) VALUES (?, ?, ?, ?)
+      ON CONFLICT(email) DO UPDATE SET role = excluded.role
+    `).bind(crypto.randomUUID(), email, role, now).run();
+    const user = await env.DB.prepare('SELECT id, email, role FROM users WHERE email = ?').bind(email)
+      .first<{ id: string; email: string; role: string }>();
+    if (!user) throw new HttpError(500, 'No se pudo crear la sesión.');
+    const token = randomToken();
+    await env.DB.prepare('INSERT INTO sessions (token_hash, user_id, expires_at) VALUES (?, ?, ?)')
+      .bind(await sha256(token), user.id, Date.now() + 30 * 24 * 60 * 60 * 1000).run();
+    return json({ token, user: { email: user.email, isAdmin: user.role === 'admin' } });
+  }
 
   if (path[1] === 'request-code' && method === 'POST') {
     await rateLimit(env, request, 'auth-request', 5, 15 * 60 * 1000);
@@ -295,7 +333,7 @@ async function handleAuth(path: string[], request: Request, env: CloudflareEnv):
   }
 
   if (path[1] === 'logout' && method === 'POST') {
-    const token = cookieToken(request);
+    const token = bearerToken(request) ?? cookieToken(request);
     if (token) await env.DB.prepare('DELETE FROM sessions WHERE token_hash = ?').bind(await sha256(token)).run();
     return new Response(null, {
       status: 204,
@@ -756,6 +794,23 @@ async function route(request: Request, env: CloudflareEnv): Promise<Response> {
   }
 }
 
+function withCors(response: Response, origin: string): Response {
+  const headers = new Headers(response.headers);
+  headers.set('Access-Control-Allow-Origin', origin);
+  headers.set('Access-Control-Allow-Methods', 'GET, POST, PATCH, OPTIONS');
+  headers.set('Access-Control-Allow-Headers', 'Authorization, Content-Type');
+  headers.set('Access-Control-Max-Age', '86400');
+  headers.append('Vary', 'Origin');
+  return new Response(response.body, { status: response.status, statusText: response.statusText, headers });
+}
+
 export async function onRequest(context: PagesContext): Promise<Response> {
-  return route(context.request, context.env);
+  const origin = context.request.headers.get('Origin');
+  if (origin && !allowedOrigins.has(origin)) return errorResponse('Origen no autorizado.', 403);
+  if (context.request.method === 'OPTIONS') {
+    if (!origin) return errorResponse('Origen no autorizado.', 403);
+    return withCors(new Response(null, { status: 204 }), origin);
+  }
+  const response = await route(context.request, context.env);
+  return origin ? withCors(response, origin) : response;
 }
