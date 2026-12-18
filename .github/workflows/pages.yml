@@ -32,10 +32,6 @@ jobs:
           cache: npm
       - name: Install dependencies
         run: npm ci
-      - name: Check Google client ID
-        run: test -n "$VITE_GOOGLE_CLIENT_ID"
-        env:
-          VITE_GOOGLE_CLIENT_ID: ${{ vars.GOOGLE_CLIENT_ID }}
       - name: Test
         run: npm test
       - name: Build
@@ -43,7 +39,6 @@ jobs:
         env:
           VITE_BASE_PATH: /valkyrianclaws/
           VITE_API_BASE_URL: https://valkyrian-claws.pages.dev/api
-          VITE_GOOGLE_CLIENT_ID: ${{ vars.GOOGLE_CLIENT_ID }}
       - name: Preserve SPA routes
         run: cp dist/index.html dist/404.html
       - name: Upload site artifact

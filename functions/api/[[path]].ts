@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import { assistantRules } from '../../shared/assistant-rules.js';
-import { GoogleProviderUnavailable, InvalidGoogleCredential, verifyGoogleIdentityToken } from '../../shared/google-auth.js';
+import { FirebaseProviderUnavailable, InvalidFirebaseCredential, verifyFirebaseIdentityToken } from '../../shared/firebase-auth.js';
 import type { CloudflareEnv, D1PreparedStatement, PagesContext } from '../lib/types';
 
 const datePattern = /^\d{4}-\d{2}-\d{2}$/;
@@ -223,18 +223,18 @@ async function handleAuth(path: string[], request: Request, env: CloudflareEnv):
   const method = request.method;
   if (path[0] !== 'auth') return null;
 
-  if (path[1] === 'google' && method === 'POST') {
-    await rateLimit(env, request, 'google-auth', 10, 15 * 60 * 1000);
-    if (!env.GOOGLE_CLIENT_ID) throw new HttpError(503, 'Google Sign-In todavía no está configurado.');
+  if (path[1] === 'firebase' && method === 'POST') {
+    await rateLimit(env, request, 'firebase-auth', 10, 15 * 60 * 1000);
+    if (!env.FIREBASE_PROJECT_ID) throw new HttpError(503, 'Firebase Authentication todavía no está configurado.');
     const body = await requestJson(request) as { idToken?: unknown };
     const parsed = z.string().min(1).max(16_384).safeParse(body.idToken);
-    if (!parsed.success) throw new HttpError(400, 'No se recibió una credencial válida de Google.');
+    if (!parsed.success) throw new HttpError(400, 'No se recibió una credencial válida de Firebase.');
     let identity;
     try {
-      identity = await verifyGoogleIdentityToken(parsed.data, env.GOOGLE_CLIENT_ID);
+      identity = await verifyFirebaseIdentityToken(parsed.data, env.FIREBASE_PROJECT_ID);
     } catch (error) {
-      if (error instanceof InvalidGoogleCredential) throw new HttpError(401, error.message);
-      if (error instanceof GoogleProviderUnavailable) throw new HttpError(503, error.message);
+      if (error instanceof InvalidFirebaseCredential) throw new HttpError(401, error.message);
+      if (error instanceof FirebaseProviderUnavailable) throw new HttpError(503, error.message);
       throw error;
     }
     const emailResult = emailSchema.safeParse(identity.email);

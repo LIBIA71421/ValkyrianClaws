@@ -7,7 +7,7 @@ const emptyEnv = {} as CloudflareEnv;
 describe('Cloudflare Pages API CORS', () => {
   it('allows the GitHub Pages origin to preflight bearer requests', async () => {
     const response = await onRequest({
-      request: new Request('https://valkyrian-claws.pages.dev/api/auth/google', {
+      request: new Request('https://valkyrian-claws.pages.dev/api/auth/firebase', {
         method: 'OPTIONS',
         headers: { Origin: 'https://libia71421.github.io' },
       }),

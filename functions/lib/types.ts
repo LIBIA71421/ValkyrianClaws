@@ -32,7 +32,7 @@ export interface CloudflareEnv {
   EMAIL_FROM?: string;
   DEV_LOGIN_CODE?: string;
   AI_MODEL?: string;
-  GOOGLE_CLIENT_ID?: string;
+  FIREBASE_PROJECT_ID?: string;
 }
 
 export interface PagesContext {

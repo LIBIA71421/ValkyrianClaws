@@ -9,7 +9,7 @@ import multer from 'multer';
 import nodemailer from 'nodemailer';
 import { z } from 'zod';
 import { assistantRules } from '../shared/assistant-rules.js';
-import { GoogleProviderUnavailable, InvalidGoogleCredential, verifyGoogleIdentityToken } from '../shared/google-auth.js';
+import { FirebaseProviderUnavailable, InvalidFirebaseCredential, verifyFirebaseIdentityToken } from '../shared/firebase-auth.js';
 
 const root = fileURLToPath(new URL('../', import.meta.url));
 const datePattern = /^\d{4}-\d{2}-\d{2}$/;
@@ -105,8 +105,8 @@ export function createApp({
   sessionSecret = process.env.SESSION_SECRET ?? (development ? 'valkyrian-local-development-session-secret-change-before-deploy' : undefined),
   mailer = createMailer(),
   assistantResponder,
-  googleClientId = process.env.GOOGLE_CLIENT_ID,
-  googleIdentityVerifier = verifyGoogleIdentityToken,
+  firebaseProjectId = process.env.FIREBASE_PROJECT_ID ?? 'valkyrian-claws',
+  firebaseIdentityVerifier = verifyFirebaseIdentityToken,
   uploadsDirectory = resolve(root, 'data/uploads'),
 }) {
   if (!db) throw new Error('Database connection required.');
@@ -262,12 +262,12 @@ export function createApp({
     res.json({ user: { email: user.email, isAdmin: user.role === 'admin' } });
   });
 
-  app.post('/api/auth/google', verifyCodeLimit, async (req, res, next) => {
-    if (!googleClientId) return res.status(503).json({ error: 'Google Sign-In todavía no está configurado.' });
+  app.post('/api/auth/firebase', verifyCodeLimit, async (req, res, next) => {
+    if (!firebaseProjectId) return res.status(503).json({ error: 'Firebase Authentication todavía no está configurado.' });
     const parsed = z.object({ idToken: z.string().min(1).max(16_384) }).safeParse(req.body);
-    if (!parsed.success) return res.status(400).json({ error: 'No se recibió una credencial válida de Google.' });
+    if (!parsed.success) return res.status(400).json({ error: 'No se recibió una credencial válida de Firebase.' });
     try {
-      const identity = await googleIdentityVerifier(parsed.data.idToken, googleClientId);
+      const identity = await firebaseIdentityVerifier(parsed.data.idToken, firebaseProjectId);
       const emailResult = emailSchema.safeParse(identity.email);
       if (!emailResult.success) return res.status(401).json({ error: 'La cuenta de Google no contiene un correo válido.' });
       const email = emailResult.data;
@@ -284,8 +284,8 @@ export function createApp({
         .run(hash(token), user.id, Date.now() + 30 * 24 * 60 * 60 * 1000);
       res.json({ token, user: { email: user.email, isAdmin: user.role === 'admin' } });
     } catch (error) {
-      if (error instanceof InvalidGoogleCredential) return res.status(401).json({ error: error.message });
-      if (error instanceof GoogleProviderUnavailable) return res.status(503).json({ error: error.message });
+      if (error instanceof InvalidFirebaseCredential) return res.status(401).json({ error: error.message });
+      if (error instanceof FirebaseProviderUnavailable) return res.status(503).json({ error: error.message });
       next(error);
     }
   });

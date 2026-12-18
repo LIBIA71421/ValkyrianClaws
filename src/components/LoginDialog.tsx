@@ -1,7 +1,8 @@
 import { useState } from 'react';
-import { GoogleLogin, GoogleOAuthProvider } from '@react-oauth/google';
+import { GoogleAuthProvider, signInWithPopup } from '@firebase/auth';
 import { X } from 'lucide-react';
 import { api, jsonBody, setApiSessionToken, type ApiUser } from '../data/api';
+import { firebaseAuth } from '../firebase';
 
 export type StudioUser = ApiUser;
 
@@ -10,20 +11,22 @@ interface LoginDialogProps {
   onLogin: (user: StudioUser) => void;
 }
 
-const googleClientId = import.meta.env.VITE_GOOGLE_CLIENT_ID;
+const googleProvider = new GoogleAuthProvider();
 
 export default function LoginDialog({ onClose, onLogin }: LoginDialogProps) {
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
 
-  async function signIn(credential: string) {
+  async function signIn() {
     if (busy) return;
     setError('');
     setBusy(true);
     try {
-      const result = await api<{ token: string; user: StudioUser }>('/auth/google', {
+      const googleSignIn = await signInWithPopup(firebaseAuth, googleProvider);
+      const idToken = await googleSignIn.user.getIdToken();
+      const result = await api<{ token: string; user: StudioUser }>('/auth/firebase', {
         method: 'POST',
-        body: jsonBody({ idToken: credential }),
+        body: jsonBody({ idToken }),
       });
       setApiSessionToken(result.token);
       onLogin(result.user);
@@ -43,24 +46,11 @@ export default function LoginDialog({ onClose, onLogin }: LoginDialogProps) {
         <span className="eyebrow">bienvenida al estudio</span>
         <h2 id="login-title">Tu espacio,<br /><em>tu momento.</em></h2>
         <p>Entra de forma segura con Google. Usaremos el correo verificado de tu cuenta para tus citas y recompensas.</p>
-        {googleClientId
-          ? <div className="google-login-button" aria-busy={busy}>
-            <GoogleOAuthProvider clientId={googleClientId}>
-              <GoogleLogin
-                onSuccess={(response) => {
-                  if (response.credential) void signIn(response.credential);
-                  else setError('Google no devolvió una credencial. Inténtalo nuevamente.');
-                }}
-                onError={() => setError('No se pudo completar el acceso con Google. Inténtalo nuevamente.')}
-                text="continue_with"
-                shape="pill"
-                size="large"
-                width="300"
-                useOneTap={false}
-              />
-            </GoogleOAuthProvider>
-          </div>
-          : <span className="form-error" role="status">Google Sign-In todavía necesita configuración.</span>}
+        <div className="google-login-button" aria-busy={busy}>
+          <button className="button button-dark" type="button" onClick={() => void signIn()} disabled={busy}>
+            {busy ? 'Verificando tu cuenta…' : 'Continuar con Google'} <span aria-hidden="true">↗</span>
+          </button>
+        </div>
         {busy && <span className="calendar-selected-hint" role="status">Verificando tu cuenta…</span>}
         {error && <span className="form-error" role="alert">{error}</span>}
         <small>Tu contraseña de Google nunca se comparte con VALKYRIAN CLAWS.</small>

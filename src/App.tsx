@@ -1,9 +1,11 @@
 import { useEffect, useState } from 'react';
 import { ArrowUp, Menu, X } from 'lucide-react';
+import { signOut } from '@firebase/auth';
 import { BrowserRouter, Link, NavLink, Navigate, Route, Routes, useLocation, useNavigate } from 'react-router-dom';
 import Assistant from './components/Assistant';
 import LoginDialog, { type StudioUser } from './components/LoginDialog';
 import { api, clearApiSessionToken, jsonBody, type ApiUser, type BookingInput } from './data/api';
+import { firebaseAuth } from './firebase';
 import { instagramUrl, whatsappUrl } from './data/contact';
 import AdminPage from './pages/AdminPage';
 import BookingPage from './pages/BookingPage';
@@ -74,6 +76,11 @@ function StudioApp() {
     } catch (error) {
       console.error(error);
     } finally {
+      try {
+        await signOut(firebaseAuth);
+      } catch (error) {
+        console.error(error);
+      }
       clearApiSessionToken();
       setUser(null);
       if (location.pathname === '/admin') navigate('/');

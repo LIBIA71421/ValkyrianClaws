@@ -5,7 +5,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { createApp } from './app.js';
 import { createDatabase } from './database.js';
-import { InvalidGoogleCredential } from '../shared/google-auth.js';
+import { InvalidFirebaseCredential } from '../shared/firebase-auth.js';
 
 const sessionSecret = 'test-secret-with-more-than-thirty-two-characters';
 const adminEmail = 'admin@example.com';
@@ -66,9 +66,9 @@ before(async () => {
     mailer: null,
     development: true,
     assistantResponder: async (message) => `Respuesta sobre: ${message}`,
-    googleClientId: 'test-google-client',
-    googleIdentityVerifier: async (credential) => {
-      if (credential === 'invalid') throw new InvalidGoogleCredential('No se pudo verificar la cuenta de Google.');
+    firebaseProjectId: 'valkyrian-claws',
+    firebaseIdentityVerifier: async (credential) => {
+      if (credential === 'invalid') throw new InvalidFirebaseCredential('No se pudo verificar la cuenta de Google.');
       return {
         email: credential === 'admin-id-token' ? adminEmail : 'google-client@example.com',
         subject: credential,
@@ -121,8 +121,8 @@ describe('backend API', () => {
     assert.equal(session.body.user.email, 'clienta@example.com');
   });
 
-  it('verifies Google identity server-side and authorizes bearer sessions', async () => {
-    const signedIn = await request('/api/auth/google', {
+  it('verifies Firebase identity server-side and authorizes bearer sessions', async () => {
+    const signedIn = await request('/api/auth/firebase', {
       method: 'POST',
       body: { idToken: 'client-id-token' },
     });
@@ -133,13 +133,13 @@ describe('backend API', () => {
     assert.equal(session.response.status, 200);
     assert.equal(session.body.user.email, 'google-client@example.com');
 
-    const admin = await request('/api/auth/google', {
+    const admin = await request('/api/auth/firebase', {
       method: 'POST',
       body: { idToken: 'admin-id-token' },
     });
     assert.equal(admin.body.user.isAdmin, true);
 
-    const invalid = await request('/api/auth/google', {
+    const invalid = await request('/api/auth/firebase', {
       method: 'POST',
       body: { idToken: 'invalid' },
     });

@@ -3,6 +3,9 @@
   "name": "valkyrian-claws",
   "compatibility_date": "2025-03-01",
   "pages_build_output_dir": "./dist",
+  "vars": {
+    "FIREBASE_PROJECT_ID": "valkyrian-claws"
+  },
   "d1_databases": [
     {
       "binding": "DB",
