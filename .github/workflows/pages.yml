@@ -37,7 +37,7 @@ jobs:
       - name: Build
         run: npm run build
         env:
-          VITE_BASE_PATH: /valkyrianclaws/
+          VITE_BASE_PATH: /ValkyrianClaws/
           VITE_API_BASE_URL: https://valkyrian-claws.pages.dev/api
       - name: Preserve SPA routes
         run: cp dist/index.html dist/404.html

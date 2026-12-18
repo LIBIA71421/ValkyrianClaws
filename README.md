@@ -26,7 +26,7 @@ El frontend estático se publica en GitHub Pages; Cloudflare Pages (`https://val
 1. En GitHub, abre **Settings → Pages** y elige **GitHub Actions** como fuente.
 2. En Firebase Console, abre **Authentication → Sign-in method**, habilita **Google**, elige el correo de asistencia y guarda los cambios.
 3. En **Authentication → Settings → Authorized domains**, añade `libia71421.github.io` y `localhost`.
-4. El workflow publica el frontend en `https://libia71421.github.io/valkyrianclaws/` al hacer cambios en `main`. La configuración web de Firebase ya está en `src/firebase.ts`; es configuración pública, no una clave privada.
+4. El workflow publica el frontend en `https://libia71421.github.io/ValkyrianClaws/` al hacer cambios en `main`. La configuración web de Firebase ya está en `src/firebase.ts`; es configuración pública, no una clave privada.
 
 ### API de Cloudflare
 
