@@ -23,7 +23,8 @@ function runWrangler(args, input) {
 function hasSecret(output, secretName) {
   return output.split(/\r?\n/).some((line) => {
     const cells = line.split(/[│|]/).map((cell) => cell.trim());
-    return cells.includes(secretName) || line.trim() === secretName;
+    const listedSecret = /^\s*-\s+([^:\s]+):/.exec(line)?.[1];
+    return cells.includes(secretName) || line.trim() === secretName || listedSecret === secretName;
   });
 }
 
