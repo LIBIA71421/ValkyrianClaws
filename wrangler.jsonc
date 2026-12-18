@@ -4,7 +4,11 @@
   "compatibility_date": "2025-03-01",
   "pages_build_output_dir": "./dist",
   "vars": {
-    "FIREBASE_PROJECT_ID": "valkyrian-claws"
+    "FIREBASE_PROJECT_ID": "valkyrian-claws",
+    "AI_MODEL": "@cf/meta/llama-3.3-70b-instruct-fp8-fast"
+  },
+  "ai": {
+    "binding": "AI"
   },
   "d1_databases": [
     {

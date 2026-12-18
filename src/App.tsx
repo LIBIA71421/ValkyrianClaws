@@ -4,6 +4,7 @@ import { signOut } from '@firebase/auth';
 import { BrowserRouter, Link, NavLink, Navigate, Route, Routes, useLocation, useNavigate } from 'react-router-dom';
 import Assistant from './components/Assistant';
 import LoginDialog, { type StudioUser } from './components/LoginDialog';
+import './trends.css';
 import { api, clearApiSessionToken, jsonBody, type ApiUser, type BookingInput } from './data/api';
 import { firebaseAuth } from './firebase';
 import { instagramUrl, whatsappUrl } from './data/contact';

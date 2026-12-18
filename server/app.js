@@ -677,7 +677,7 @@ async function requestCloudflareAI(message) {
   const accountId = process.env.CLOUDFLARE_ACCOUNT_ID;
   const apiToken = process.env.CLOUDFLARE_API_TOKEN;
   if (!accountId || !apiToken) throw new Error('Workers AI credentials are not configured.');
-  const model = process.env.AI_MODEL ?? '@cf/meta/llama-3.1-8b-instruct';
+  const model = process.env.AI_MODEL ?? '@cf/meta/llama-3.3-70b-instruct-fp8-fast';
   const response = await fetch(`https://api.cloudflare.com/client/v4/accounts/${accountId}/ai/run/${encodeURIComponent(model)}`, {
     method: 'POST',
     headers: {

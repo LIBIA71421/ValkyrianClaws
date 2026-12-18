@@ -725,7 +725,7 @@ async function handleAssistant(request: Request, env: CloudflareEnv): Promise<Re
   if (!message.success) throw new HttpError(400, 'Escribe una pregunta de hasta 1200 caracteres.');
   const ai = env.AI;
   if (!ai) throw new HttpError(503, 'El asistente de IA todavía no está conectado.');
-  const result = await ai.run(env.AI_MODEL ?? '@cf/meta/llama-3.1-8b-instruct', {
+  const result = await ai.run(env.AI_MODEL ?? '@cf/meta/llama-3.3-70b-instruct-fp8-fast', {
     messages: [
       { role: 'system', content: assistantRules },
       { role: 'user', content: message.data },
